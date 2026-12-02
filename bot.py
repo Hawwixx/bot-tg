@@ -220,8 +220,11 @@ class DealsBot:
         else:
             await self.bot.send_message(chat_id=chat_id, text="😔 Сейчас нет бесплатных игр в Epic Games.")
             
-        # Steam — показываем ВСЕ текущие скидки (без проверки sent)
+               # Steam — показываем ВСЁ текущее
+        logger.info("Начинаю проверку Steam для /start...")
         steam = get_steam_deals()
+        logger.info(f"Steam вернул {len(steam)} игр")
+        
         if steam:
             txt = "💰 *СКИДКИ STEAM*\n\n"
             for s in steam:
@@ -229,6 +232,7 @@ class DealsBot:
                 self.db.save_steam(s['id'], s['title'], s['discount'])
             await self.bot.send_message(chat_id=chat_id, text=txt, parse_mode="Markdown")
         else:
+            logger.info("Скидок нет, отправляю сообщение 'нет скидок'")
             await self.bot.send_message(chat_id=chat_id, text="😔 Сейчас нет скидок от 50% в Steam. Загляни позже!")
             
         await self.bot.send_message(chat_id=chat_id, text="✅ Готово! Теперь ждите уведомлений о новых играх.")
