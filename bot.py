@@ -201,15 +201,15 @@ class DealsBot:
                 await asyncio.sleep(0.1)
             except: pass
 
-    async def start_cmd(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        async def start_cmd(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id = str(update.effective_chat.id)
         name = update.effective_chat.first_name
         self.db.add_user(chat_id, update.effective_chat.username, name)
         
-        msg = f"👋 Привет, {name}!\n\n🤖 *Бот скидок запущен!*\n✅ Epic Games (бесплатно)\n💰 Steam (скидки от 50%)\n\n*Отправляю текущие предложения...*"
+        msg = f"👋 Привет, {name}!\n\nЗдесь ты можешь узнать, какие игры на данный момент по скидке.\n\n✅ Бесплатные игры Epic Games\n💰 Скидки в Steam от 50%\n\n*Отправляю актуальные предложения...*"
         await update.message.reply_text(msg, parse_mode="Markdown")
         
-        # Отправляем текущие данные сразу
+        # Epic Games — показываем все текущие бесплатные игры
         epic = get_epic_games()
         if epic:
             txt = "🎮 *БЕСПЛАТНЫЕ EPIC GAMES*\n\n"
@@ -217,7 +217,10 @@ class DealsBot:
                 txt += f"🔹 *{g['title']}*\n⏰ До: {g['end']}\n🔗 https://store.epicgames.com/ru/p/{g['slug']}\n\n"
                 self.db.save_epic(g['id'], g['title'])
             await self.bot.send_message(chat_id=chat_id, text=txt, parse_mode="Markdown")
+        else:
+            await self.bot.send_message(chat_id=chat_id, text="😔 Сейчас нет бесплатных игр в Epic Games.")
             
+        # Steam — показываем ВСЕ текущие скидки (без проверки sent)
         steam = get_steam_deals()
         if steam:
             txt = "💰 *СКИДКИ STEAM*\n\n"
@@ -225,9 +228,10 @@ class DealsBot:
                 txt += f"🔸 *{s['title']}*\n💵 {s['old_price']}₽ → {s['new_price']}₽ (-{s['discount']}%)\n🔗 https://store.steampowered.com/app/{s['id']}\n\n"
                 self.db.save_steam(s['id'], s['title'], s['discount'])
             await self.bot.send_message(chat_id=chat_id, text=txt, parse_mode="Markdown")
+        else:
+            await self.bot.send_message(chat_id=chat_id, text="😔 Сейчас нет скидок от 50% в Steam. Загляни позже!")
             
         await self.bot.send_message(chat_id=chat_id, text="✅ Готово! Теперь ждите уведомлений о новых играх.")
-
     async def check_loop(self):
         while True:
             logger.info("Проверка обновлений...")
