@@ -128,21 +128,23 @@ def get_epic_games():
     except Exception as e:
         logger.error(f"Epic Error: {e}")
         return []
-
-# --- ПРОВЕРКА STEAM (ИСПРАВЛЕННАЯ) ---
 def get_steam_deals():
     try:
         url = "https://store.steampowered.com/api/featured"
         response = requests.get(url, timeout=10)
         data = response.json()
-        deals = []
         
-        # Собираем игры из всех трёх секций
+        # ОТЛАДКА: смотрим, какие ключи есть в ответе
+        logger.info(f"Steam API keys: {list(data.keys())}")
+        
+        deals = []
         all_items = (
             data.get("featured_win", []) +
             data.get("featured_mac", []) +
             data.get("featured_linux", [])
         )
+        
+        logger.info(f"Total items found: {len(all_items)}")
         
         seen_ids = set()
         for item in all_items:
@@ -151,13 +153,21 @@ def get_steam_deals():
             seen_ids.add(app_id)
             
             discount = item.get("discount_percent", 0)
-            if discount >= 50 and item.get("discounted", False):
+            discounted = item.get("discounted", False)
+            
+            # ОТЛАДКА: логируем первые 3 игры
+            if len(deals) < 3:
+                logger.info(f"Game: {item.get('name')}, Discount: {discount}%, IsDiscounted: {discounted}")
+            
+            if discount >= 50 and discounted:
                 deals.append({
                     "id": app_id, "title": item.get("name"),
                     "old_price": item.get("original_price", 0) / 100,
                     "new_price": item.get("final_price", 0) / 100,
                     "discount": discount
                 })
+                
+        logger.info(f"Deals >= 50%: {len(deals)}")
         return deals[:10]
     except Exception as e:
         logger.error(f"Steam Error: {e}")
