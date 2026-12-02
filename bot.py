@@ -10,10 +10,9 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 
 # --- КОНФИГУРАЦИЯ ---
 BOT_TOKEN = "9019821589:AAEfPfdYfM-xK9RheQ6fqCiCVh5lARfZi_E"
-CHECK_INTERVAL = 3600  # Проверка каждый час (в секундах)
+CHECK_INTERVAL = 3600
 DB_PATH = "deals.db"
 
-# Настройка логирования
 logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     level=logging.INFO
@@ -30,23 +29,13 @@ class Database:
         cursor = conn.cursor()
         cursor.execute("""CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            chat_id TEXT UNIQUE,
-            username TEXT,
-            first_name TEXT,
-            is_active INTEGER DEFAULT 1
+            chat_id TEXT UNIQUE, username TEXT, first_name TEXT, is_active INTEGER DEFAULT 1
         )""")
         cursor.execute("""CREATE TABLE IF NOT EXISTS epic_games (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            game_id TEXT UNIQUE,
-            title TEXT,
-            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            id INTEGER PRIMARY KEY AUTOINCREMENT, game_id TEXT UNIQUE, title TEXT, sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )""")
         cursor.execute("""CREATE TABLE IF NOT EXISTS steam_deals (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            app_id TEXT UNIQUE,
-            title TEXT,
-            discount_percent INTEGER,
-            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            id INTEGER PRIMARY KEY AUTOINCREMENT, app_id TEXT UNIQUE, title TEXT, discount_percent INTEGER, sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )""")
         conn.commit()
         conn.close()
@@ -55,8 +44,7 @@ class Database:
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         try:
-            cursor.execute("INSERT INTO users (chat_id, username, first_name) VALUES (?, ?, ?)",
-                           (chat_id, username, first_name))
+            cursor.execute("INSERT INTO users (chat_id, username, first_name) VALUES (?, ?, ?)", (chat_id, username, first_name))
             conn.commit()
             return True
         except sqlite3.IntegrityError:
@@ -88,10 +76,8 @@ class Database:
         try:
             cursor.execute("INSERT INTO epic_games (game_id, title) VALUES (?, ?)", (game_id, title))
             conn.commit()
-        except sqlite3.IntegrityError:
-            pass
-        finally:
-            conn.close()
+        except sqlite3.IntegrityError: pass
+        finally: conn.close()
             
     def is_steam_sent(self, app_id):
         conn = sqlite3.connect(DB_PATH)
@@ -105,13 +91,10 @@ class Database:
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         try:
-            cursor.execute("INSERT INTO steam_deals (app_id, title, discount_percent) VALUES (?, ?, ?)", 
-                           (app_id, title, discount))
+            cursor.execute("INSERT INTO steam_deals (app_id, title, discount_percent) VALUES (?, ?, ?)", (app_id, title, discount))
             conn.commit()
-        except sqlite3.IntegrityError:
-            pass
-        finally:
-            conn.close()
+        except sqlite3.IntegrityError: pass
+        finally: conn.close()
 
 # --- ПРОВЕРКА EPIC GAMES ---
 def get_epic_games():
@@ -137,18 +120,16 @@ def get_epic_games():
                         e = datetime.strptime(end.split(".")[0], "%Y-%m-%dT%H:%M:%S")
                         if s <= now <= e:
                             games.append({
-                                "id": el.get("id"),
-                                "title": el.get("title"),
+                                "id": el.get("id"), "title": el.get("title"),
                                 "desc": el.get("description", "")[:150],
-                                "slug": el.get("productSlug"),
-                                "end": end[:10]
+                                "slug": el.get("productSlug"), "end": end[:10]
                             })
         return games
     except Exception as e:
         logger.error(f"Epic Error: {e}")
         return []
 
-# --- ПРОВЕРКА STEAM ---
+# --- ПРОВЕРКА STEAM (ИСПРАВЛЕННАЯ) ---
 def get_steam_deals():
     try:
         url = "https://store.steampowered.com/api/featured"
@@ -156,32 +137,28 @@ def get_steam_deals():
         data = response.json()
         deals = []
         
-        # Теперь берём из всех трёх секций
+        # Собираем игры из всех трёх секций
         all_items = (
             data.get("featured_win", []) +
             data.get("featured_mac", []) +
             data.get("featured_linux", [])
         )
         
-        # Убираем дубликаты (одна игра может быть в нескольких секциях)
         seen_ids = set()
         for item in all_items:
             app_id = str(item.get("id", ""))
-            if app_id in seen_ids:
-                continue
+            if app_id in seen_ids: continue
             seen_ids.add(app_id)
             
             discount = item.get("discount_percent", 0)
             if discount >= 50 and item.get("discounted", False):
                 deals.append({
-                    "id": app_id,
-                    "title": item.get("name"),
+                    "id": app_id, "title": item.get("name"),
                     "old_price": item.get("original_price", 0) / 100,
                     "new_price": item.get("final_price", 0) / 100,
                     "discount": discount
                 })
-        
-        return deals[:10]  # Ограничиваем 10 играми
+        return deals[:10]
     except Exception as e:
         logger.error(f"Steam Error: {e}")
         return []
@@ -201,7 +178,7 @@ class DealsBot:
                 await asyncio.sleep(0.1)
             except: pass
 
-        async def start_cmd(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+    async def start_cmd(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         chat_id = str(update.effective_chat.id)
         name = update.effective_chat.first_name
         self.db.add_user(chat_id, update.effective_chat.username, name)
@@ -209,7 +186,7 @@ class DealsBot:
         msg = f"👋 Привет, {name}!\n\nЗдесь ты можешь узнать, какие игры на данный момент по скидке.\n\n✅ Бесплатные игры Epic Games\n💰 Скидки в Steam от 50%\n\n*Отправляю актуальные предложения...*"
         await update.message.reply_text(msg, parse_mode="Markdown")
         
-        # Epic Games — показываем все текущие бесплатные игры
+        # Epic Games
         epic = get_epic_games()
         if epic:
             txt = "🎮 *БЕСПЛАТНЫЕ EPIC GAMES*\n\n"
@@ -220,11 +197,8 @@ class DealsBot:
         else:
             await self.bot.send_message(chat_id=chat_id, text="😔 Сейчас нет бесплатных игр в Epic Games.")
             
-               # Steam — показываем ВСЁ текущее
-        logger.info("Начинаю проверку Steam для /start...")
+        # Steam (ВСЕГДА отвечает)
         steam = get_steam_deals()
-        logger.info(f"Steam вернул {len(steam)} игр")
-        
         if steam:
             txt = "💰 *СКИДКИ STEAM*\n\n"
             for s in steam:
@@ -232,15 +206,14 @@ class DealsBot:
                 self.db.save_steam(s['id'], s['title'], s['discount'])
             await self.bot.send_message(chat_id=chat_id, text=txt, parse_mode="Markdown")
         else:
-            logger.info("Скидок нет, отправляю сообщение 'нет скидок'")
             await self.bot.send_message(chat_id=chat_id, text="😔 Сейчас нет скидок от 50% в Steam. Загляни позже!")
             
         await self.bot.send_message(chat_id=chat_id, text="✅ Готово! Теперь ждите уведомлений о новых играх.")
+
     async def check_loop(self):
         while True:
             logger.info("Проверка обновлений...")
             
-            # Epic
             epic = get_epic_games()
             new_epic = [g for g in epic if not self.db.is_epic_sent(g['id'])]
             if new_epic:
@@ -250,7 +223,6 @@ class DealsBot:
                     self.db.save_epic(g['id'], g['title'])
                 await self.send_to_all(txt)
 
-            # Steam
             steam = get_steam_deals()
             new_steam = [s for s in steam if not self.db.is_steam_sent(s['id'])]
             if new_steam:
