@@ -9,7 +9,7 @@ from telegram import Bot, Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 # --- КОНФИГУРАЦИЯ ---
-BOT_TOKEN = "9019821589:AAEfPfdYfM-xK9RheQ6fqCiCVh51ARfZi_F"
+BOT_TOKEN = "9019821589:AAEfPfdYfM-xK9RheQ6fqCiCVh51ARfZi_E"
 CHECK_INTERVAL = 3600  # Проверка каждый час (в секундах)
 DB_PATH = "deals.db"
 
