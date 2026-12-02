@@ -155,19 +155,33 @@ def get_steam_deals():
         response = requests.get(url, timeout=10)
         data = response.json()
         deals = []
-        items = data.get("specials", {}).get("items", [])
         
-        for item in items[:10]:
+        # Теперь берём из всех трёх секций
+        all_items = (
+            data.get("featured_win", []) +
+            data.get("featured_mac", []) +
+            data.get("featured_linux", [])
+        )
+        
+        # Убираем дубликаты (одна игра может быть в нескольких секциях)
+        seen_ids = set()
+        for item in all_items:
+            app_id = str(item.get("id", ""))
+            if app_id in seen_ids:
+                continue
+            seen_ids.add(app_id)
+            
             discount = item.get("discount_percent", 0)
-            if discount >= 50:
+            if discount >= 50 and item.get("discounted", False):
                 deals.append({
-                    "id": str(item.get("id")),
+                    "id": app_id,
                     "title": item.get("name"),
                     "old_price": item.get("original_price", 0) / 100,
                     "new_price": item.get("final_price", 0) / 100,
                     "discount": discount
                 })
-        return deals
+        
+        return deals[:10]  # Ограничиваем 10 играми
     except Exception as e:
         logger.error(f"Steam Error: {e}")
         return []
